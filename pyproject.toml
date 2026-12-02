@@ -15,11 +15,9 @@ authors = [
 ]
 description = "EcoScape habitat connectivity computation."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 classifiers = [
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "License :: OSI Approved :: BSD License",
     "Operating System :: OS Independent",
@@ -29,7 +27,6 @@ dependencies = [
     "numpy>=2.5.3",
     "rasterio>=1.5.2",
     "torch>=2.14.1",
-    "typing-extensions>=4.16.0",
 ]
 
 [dependency-groups]

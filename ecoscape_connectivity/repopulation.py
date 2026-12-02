@@ -9,10 +9,10 @@ results don't change.
 import warnings
 from collections.abc import Callable
 from typing import Any, Protocol
+from warnings import deprecated
 
 import numpy as np
 import torch
-from typing_extensions import deprecated
 
 from .connectivity import ConnectivityLayers, analyze_tiles, connectivity_and_flow
 

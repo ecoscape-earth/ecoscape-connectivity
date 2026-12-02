@@ -270,7 +270,7 @@ class FakePropagate(RandomPropagate):
     FakePropagate created; tests clear it first.
     """
 
-    instances: ClassVar[list["FakePropagate"]] = []
+    instances: ClassVar[list[FakePropagate]] = []
 
     def __init__(
         self,
