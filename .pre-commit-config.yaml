@@ -1,7 +1,7 @@
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Ruff version. Keep it the same as the ruff version in uv.lock.
-    rev: v0.17.3
+    rev: v0.17.6
     hooks:
       # Run the linter.
       - id: ruff-check

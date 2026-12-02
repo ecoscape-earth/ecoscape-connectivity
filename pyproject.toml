@@ -15,34 +15,32 @@ authors = [
 ]
 description = "EcoScape habitat connectivity computation."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 classifiers = [
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "License :: OSI Approved :: BSD License",
     "Operating System :: OS Independent",
 ]
 dependencies = [
     "matplotlib>=3.11.2",
-    "numpy>=2.5.3",
+    "numpy>=2.5.5",
     "rasterio>=1.5.2",
-    "torch>=2.14.1",
-    "typing-extensions>=4.16.0",
+    "torch>=2.15.0",
 ]
 
 [dependency-groups]
 dev = [
-    "matplotlib==3.11.2",
-    "mutmut>=3.8.1",
+    # mutmut 3.10.0 segfaults on macOS when the stats run calls torch's
+    # backward() in a forked child; 3.8.1 works. Raise once mutmut fixes it.
+    "mutmut==3.8.1",
     "mypy>=2.4.1",
-    "notebook==7.6.3",
+    "notebook>=7.6.5",
     "pre-commit>=4.7.0",
-    "pydoc-markdown==4.8.2",
-    "pytest==9.1.1",
+    "pydoc-markdown>=4.8.2",
+    "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
-    "ruff>=0.17.3",
+    "ruff>=0.17.6",
 ]
 
 [tool.setuptools]
