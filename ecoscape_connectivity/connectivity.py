@@ -241,13 +241,13 @@ def analyze_tiles(
         ) as habitat,
         rasterio.open(source_path) as source,
     ):
-        if habitat is not None and (habitat.width, habitat.height) != (
-            source.width,
-            source.height,
-        ):
-            raise ValueError(
-                "The habitat and permeability layers have different sizes."
+        if habitat is not None:
+            source_name = (
+                "permeability_layer"
+                if permeability_layer is not None
+                else "landcover_layer"
             )
+            _check_same_grid(habitat, source, source_name)
         offset = border_size - padding_size
         dtype = "float32" if float_output else "uint8"
         if in_memory:
@@ -311,6 +311,61 @@ def analyze_tiles(
                 report_progress,
             )
     return None
+
+
+def _describe_grid(layer: DatasetReader) -> str:
+    """Describe the pixel size and position of a layer, for error messages."""
+    transform = layer.transform
+    return (
+        f"pixels of {abs(transform.a)} x {abs(transform.e)} with the top left "  # pragma: no mutate
+        f"corner at ({transform.c}, {transform.f})"  # pragma: no mutate
+    )
+
+
+def _check_same_grid(
+    habitat: DatasetReader, source: DatasetReader, source_name: str
+) -> None:
+    """Raise a ValueError unless the habitat and source layers share a pixel grid.
+
+    The two layers are read together tile by tile, so each habitat pixel is
+    paired with the source pixel in the same row and column. If the layers
+    differed in size, coordinate reference system, pixel size or position,
+    the paired pixels would be in different places on the map.
+
+    :param habitat: the habitat layer.
+    :param source: the permeability or landcover layer.
+    :param source_name: the name of the argument that gave the source layer,
+        for error messages.
+    """
+    fix = (
+        "Resample one layer onto the grid of the other, for example with "  # pragma: no mutate
+        "gdalwarp."  # pragma: no mutate
+    )
+    if (habitat.width, habitat.height) != (source.width, source.height):
+        raise ValueError(
+            f"habitat_layer and {source_name} must have the same size, but "  # pragma: no mutate
+            f"habitat_layer is {habitat.width} x {habitat.height} pixels and "  # pragma: no mutate
+            f"{source_name} is {source.width} x {source.height} pixels. {fix}"  # pragma: no mutate
+        )
+    # A layer without a coordinate reference system can't be compared.
+    if habitat.crs is not None and source.crs is not None and habitat.crs != source.crs:
+        raise ValueError(
+            f"habitat_layer and {source_name} must use the same coordinate "  # pragma: no mutate
+            f"reference system, but habitat_layer uses {habitat.crs} and "  # pragma: no mutate
+            f"{source_name} uses {source.crs}. {fix}"  # pragma: no mutate
+        )
+    # Differences below a thousandth of a pixel come from rounding when the
+    # layers were written, so they are allowed. The square root of the area
+    # of a pixel is its size, also for a rotated grid.
+    tolerance = 1e-3 * abs(habitat.transform.determinant) ** 0.5
+    if not np.allclose(
+        habitat.transform[:6], source.transform[:6], rtol=0, atol=tolerance
+    ):
+        raise ValueError(
+            f"habitat_layer and {source_name} must be on the same pixel grid, "  # pragma: no mutate
+            f"but habitat_layer has {_describe_grid(habitat)}, and "  # pragma: no mutate
+            f"{source_name} has {_describe_grid(source)}. {fix}"  # pragma: no mutate
+        )
 
 
 def _run_tiles(
