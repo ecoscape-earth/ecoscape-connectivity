@@ -17,6 +17,7 @@ simple:
   mode, a dataset closed too early, or a MemoryFile collected while in use.
 """
 
+import os
 from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
@@ -25,6 +26,7 @@ from typing import Any
 import numpy as np
 import rasterio
 import torch
+from rasterio.errors import RasterioIOError
 from rasterio.io import DatasetReader, DatasetWriter, MemoryFile
 
 from .raster import create_output, read_tile, tile_windows, write_core
@@ -235,18 +237,18 @@ def analyze_tiles(
         permeability_layer if permeability_layer is not None else landcover_layer
     )
     assert source_path is not None
+    source_name = (
+        "permeability_layer" if permeability_layer is not None else "landcover_layer"
+    )
     with (
         (
-            rasterio.open(habitat_layer) if habitat_layer is not None else nullcontext()
+            _open_layer(habitat_layer, "habitat_layer")
+            if habitat_layer is not None
+            else nullcontext()
         ) as habitat,
-        rasterio.open(source_path) as source,
+        _open_layer(source_path, source_name) as source,
     ):
         if habitat is not None:
-            source_name = (
-                "permeability_layer"
-                if permeability_layer is not None
-                else "landcover_layer"
-            )
             _check_same_grid(habitat, source, source_name)
         offset = border_size - padding_size
         dtype = "float32" if float_output else "uint8"
@@ -311,6 +313,28 @@ def analyze_tiles(
                 report_progress,
             )
     return None
+
+
+def _open_layer(path: str, name: str) -> DatasetReader:
+    """Open an input layer read-only, naming the argument if it fails.
+
+    A note on rasterio's error names the argument that gave the path and
+    the folder relative paths start from; the error keeps its type, so
+    callers can still catch RasterioIOError.
+
+    :param path: the path of the layer: anything `rasterio.open` accepts.
+    :param name: the name of the argument that gave path, for the note.
+    :return: the open layer.
+    :raises RasterioIOError: if rasterio can't open the layer.
+    """
+    try:
+        return rasterio.open(path)
+    except RasterioIOError as error:
+        error.add_note(
+            f"{name} is {path!r}. Relative paths start from the folder Python "  # pragma: no mutate
+            f"runs in, {os.getcwd()}."  # pragma: no mutate
+        )
+        raise
 
 
 def _describe_grid(layer: DatasetReader) -> str:
