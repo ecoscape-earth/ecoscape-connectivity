@@ -22,6 +22,7 @@ from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlparse
 
 import numpy as np
 import rasterio
@@ -331,9 +332,9 @@ def analyze_tiles(
 def _open_layer(path: str, name: str) -> DatasetReader:
     """Open an input layer read-only, naming the argument if it fails.
 
-    A note on rasterio's error names the argument that gave the path and
-    the folder relative paths start from; the error keeps its type, so
-    callers can still catch RasterioIOError.
+    A note on rasterio's error names the argument that gave the path (see
+    _path_note); the error keeps its type, so callers can still catch
+    RasterioIOError.
 
     :param path: the path of the layer: anything `rasterio.open` accepts.
     :param name: the name of the argument that gave path, for the note.
@@ -353,9 +354,9 @@ def _create_output_layer(
     """Create an output layer with `create_output`, naming the argument if
     it fails.
 
-    A note on rasterio's error names the argument that gave the path and
-    the folder relative paths start from; the error keeps its type, so
-    callers can still catch RasterioIOError.
+    A note on rasterio's error names the argument that gave the path (see
+    _path_note); the error keeps its type, so callers can still catch
+    RasterioIOError.
 
     :param source: the layer the output takes its grid from.
     :param border: the pixels cropped from each side of source.
@@ -374,11 +375,19 @@ def _create_output_layer(
 
 
 def _path_note(path: str, name: str) -> str:
-    """Return a note naming the argument that gave a path that failed."""
-    return (
-        f"{name} is {path!r}. Relative paths start from the folder Python "  # pragma: no mutate
-        f"runs in, {os.getcwd()}."  # pragma: no mutate
-    )
+    """Return a note naming the argument that gave a path that failed.
+
+    rasterio's message already gives the path. For a relative local path,
+    the note also gives the folder it starts from; URLs and absolute paths,
+    including GDAL's /vsi paths, don't depend on it.
+    """
+    note = f"The path comes from {name}."  # pragma: no mutate
+    if not os.path.isabs(path) and not urlparse(path).scheme:
+        note += (
+            " Relative paths start from the folder Python runs in, "  # pragma: no mutate
+            f"{os.getcwd()}."  # pragma: no mutate
+        )
+    return note
 
 
 def _describe_grid(layer: DatasetReader) -> str:

@@ -59,8 +59,11 @@ def run(tmp_path: Path, **kwargs: Any) -> None:
 
 
 def assert_names_path(error: RasterioIOError, name: str, path: Path) -> None:
-    """Check that the note on error names the argument and its path."""
-    assert error.__notes__[0].startswith(f"{name} is {str(path)!r}.")
+    """Check that error gives the path, and that its note names the argument
+    and, for an absolute path, nothing more.
+    """
+    assert str(path) in str(error)
+    assert error.__notes__ == [f"The path comes from {name}."]
 
 
 @pytest.mark.parametrize(
@@ -91,6 +94,31 @@ def test_missing_input_connectivity_and_flow(tmp_path: Path, permeability: str) 
             device="cpu",
         )
     assert_names_path(error.value, "habitat_layer", missing)
+
+
+def test_missing_input_relative_path(
+    tmp_path: Path, permeability: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check that the note on a relative path gives the folder it starts from."""
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(RasterioIOError) as error:
+        run(tmp_path, habitat_layer="typo.tif", permeability_layer=permeability)
+    assert error.value.__notes__ == [
+        (
+            "The path comes from habitat_layer. Relative paths start from the "
+            f"folder Python runs in, {tmp_path}."
+        )
+    ]
+
+
+def test_missing_input_url(tmp_path: Path, permeability: str) -> None:
+    """Check that the note on a URL, which doesn't start from the current
+    folder, only names the argument.
+    """
+    missing = f"file://{tmp_path / 'typo.tif'}"
+    with pytest.raises(RasterioIOError) as error:
+        run(tmp_path, habitat_layer=missing, permeability_layer=permeability)
+    assert error.value.__notes__ == ["The path comes from habitat_layer."]
 
 
 def test_input_is_not_geotiff(tmp_path: Path, permeability: str) -> None:
