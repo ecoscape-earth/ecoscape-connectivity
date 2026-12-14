@@ -155,6 +155,9 @@ def connectivity_and_flow(
     :param report_progress: whether to print the number of each tile
         analyzed.
     :return: None if the layers are written to files; otherwise the layers.
+    :raises ValueError: if neither dispersal_distance nor num_gap_crossings
+        is given, or for the reasons analyze_tiles gives.
+    :raises RasterioIOError: as analyze_tiles.
     """
     if dispersal_distance is None:
         if num_gap_crossings is None:
@@ -225,6 +228,14 @@ def analyze_tiles(
     connectivity_and_flow.
 
     :return: None if the layers are written to files; otherwise the layers.
+    :raises ValueError: if not exactly one of permeability_layer and
+        landcover_layer is given, if landcover_layer is given without
+        permeability_table, if flow_layer is missing when writing flow to
+        disk, or if the habitat layer and the permeability or landcover
+        layer differ in size, coordinate reference system or pixel grid.
+    :raises RasterioIOError: if an input layer can't be opened, or an output
+        layer can't be created, for example because its folder doesn't
+        exist; a note names the argument that gave the path.
     """
     if (permeability_layer is None) == (landcover_layer is None):
         raise ValueError("Give either permeability_layer or landcover_layer.")
