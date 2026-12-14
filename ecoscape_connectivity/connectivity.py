@@ -17,14 +17,17 @@ simple:
   mode, a dataset closed too early, or a MemoryFile collected while in use.
 """
 
+import os
 from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlparse
 
 import numpy as np
 import rasterio
 import torch
+from rasterio.errors import RasterioIOError
 from rasterio.io import DatasetReader, DatasetWriter, MemoryFile
 
 from .raster import create_output, read_tile, tile_windows, write_core
@@ -153,6 +156,9 @@ def connectivity_and_flow(
     :param report_progress: whether to print the number of each tile
         analyzed.
     :return: None if the layers are written to files; otherwise the layers.
+    :raises ValueError: if neither dispersal_distance nor num_gap_crossings
+        is given, or for the reasons analyze_tiles gives.
+    :raises RasterioIOError: as analyze_tiles.
     """
     if dispersal_distance is None:
         if num_gap_crossings is None:
@@ -223,6 +229,14 @@ def analyze_tiles(
     connectivity_and_flow.
 
     :return: None if the layers are written to files; otherwise the layers.
+    :raises ValueError: if not exactly one of permeability_layer and
+        landcover_layer is given, if landcover_layer is given without
+        permeability_table, if flow_layer is missing when writing flow to
+        disk, or if the habitat layer and the permeability or landcover
+        layer differ in size, coordinate reference system or pixel grid.
+    :raises RasterioIOError: if an input layer can't be opened, or an output
+        layer can't be created, for example because its folder doesn't
+        exist; a note names the argument that gave the path.
     """
     if (permeability_layer is None) == (landcover_layer is None):
         raise ValueError("Give either permeability_layer or landcover_layer.")
@@ -235,19 +249,19 @@ def analyze_tiles(
         permeability_layer if permeability_layer is not None else landcover_layer
     )
     assert source_path is not None
+    source_name = (
+        "permeability_layer" if permeability_layer is not None else "landcover_layer"
+    )
     with (
         (
-            rasterio.open(habitat_layer) if habitat_layer is not None else nullcontext()
+            _open_layer(habitat_layer, "habitat_layer")
+            if habitat_layer is not None
+            else nullcontext()
         ) as habitat,
-        rasterio.open(source_path) as source,
+        _open_layer(source_path, source_name) as source,
     ):
-        if habitat is not None and (habitat.width, habitat.height) != (
-            source.width,
-            source.height,
-        ):
-            raise ValueError(
-                "The habitat and permeability layers have different sizes."
-            )
+        if habitat is not None:
+            _check_same_grid(habitat, source, source_name)
         offset = border_size - padding_size
         dtype = "float32" if float_output else "uint8"
         if in_memory:
@@ -286,9 +300,11 @@ def analyze_tiles(
                 )
         assert connectivity_layer is not None
         with (
-            create_output(source, offset, dtype, connectivity_layer) as connectivity,
+            _create_output_layer(
+                source, offset, dtype, connectivity_layer, "connectivity_layer"
+            ) as connectivity,
             (
-                create_output(source, offset, dtype, flow_layer)
+                _create_output_layer(source, offset, dtype, flow_layer, "flow_layer")
                 if compute_flow and flow_layer is not None
                 else nullcontext()
             ) as flow,
@@ -311,6 +327,122 @@ def analyze_tiles(
                 report_progress,
             )
     return None
+
+
+def _open_layer(path: str, name: str) -> DatasetReader:
+    """Open an input layer read-only, naming the argument if it fails.
+
+    A note on rasterio's error names the argument that gave the path (see
+    _path_note); the error keeps its type, so callers can still catch
+    RasterioIOError.
+
+    :param path: the path of the layer: anything `rasterio.open` accepts.
+    :param name: the name of the argument that gave path, for the note.
+    :return: the open layer.
+    :raises RasterioIOError: if rasterio can't open the layer.
+    """
+    try:
+        return rasterio.open(path)
+    except RasterioIOError as error:
+        error.add_note(_path_note(path, name))
+        raise
+
+
+def _create_output_layer(
+    source: DatasetReader, border: int, dtype: str, path: str, name: str
+) -> DatasetWriter:
+    """Create an output layer with `create_output`, naming the argument if
+    it fails.
+
+    A note on rasterio's error names the argument that gave the path (see
+    _path_note); the error keeps its type, so callers can still catch
+    RasterioIOError.
+
+    :param source: the layer the output takes its grid from.
+    :param border: the pixels cropped from each side of source.
+    :param dtype: the data type of the output.
+    :param path: the path to write the layer to.
+    :param name: the name of the argument that gave path, for the note.
+    :return: the output, open for writing and reading.
+    :raises RasterioIOError: if rasterio can't create the layer, for
+        example because its folder doesn't exist.
+    """
+    try:
+        return create_output(source, border, dtype, path)
+    except RasterioIOError as error:
+        error.add_note(_path_note(path, name))
+        raise
+
+
+def _path_note(path: str, name: str) -> str:
+    """Return a note naming the argument that gave a path that failed.
+
+    rasterio's message already gives the path. For a relative local path,
+    the note also gives the folder it starts from; URLs and absolute paths,
+    including GDAL's /vsi paths, don't depend on it.
+    """
+    note = f"The path comes from {name}."  # pragma: no mutate
+    if not os.path.isabs(path) and not urlparse(path).scheme:
+        note += (
+            " Relative paths start from the folder Python runs in, "  # pragma: no mutate
+            f"{os.getcwd()}."  # pragma: no mutate
+        )
+    return note
+
+
+def _describe_grid(layer: DatasetReader) -> str:
+    """Describe the pixel size and position of a layer, for error messages."""
+    transform = layer.transform
+    return (
+        f"pixels of {abs(transform.a)} x {abs(transform.e)} with the top left "  # pragma: no mutate
+        f"corner at ({transform.c}, {transform.f})"  # pragma: no mutate
+    )
+
+
+def _check_same_grid(
+    habitat: DatasetReader, source: DatasetReader, source_name: str
+) -> None:
+    """Raise a ValueError unless the habitat and source layers share a pixel grid.
+
+    The two layers are read together tile by tile, so each habitat pixel is
+    paired with the source pixel in the same row and column. If the layers
+    differed in size, coordinate reference system, pixel size or position,
+    the paired pixels would be in different places on the map.
+
+    :param habitat: the habitat layer.
+    :param source: the permeability or landcover layer.
+    :param source_name: the name of the argument that gave the source layer,
+        for error messages.
+    """
+    fix = (
+        "Resample one layer onto the grid of the other, for example with "  # pragma: no mutate
+        "gdalwarp."  # pragma: no mutate
+    )
+    if (habitat.width, habitat.height) != (source.width, source.height):
+        raise ValueError(
+            f"habitat_layer and {source_name} must have the same size, but "  # pragma: no mutate
+            f"habitat_layer is {habitat.width} x {habitat.height} pixels and "  # pragma: no mutate
+            f"{source_name} is {source.width} x {source.height} pixels. {fix}"  # pragma: no mutate
+        )
+    # A layer without a coordinate reference system can't be compared.
+    if habitat.crs is not None and source.crs is not None and habitat.crs != source.crs:
+        raise ValueError(
+            f"habitat_layer and {source_name} must use the same coordinate "  # pragma: no mutate
+            f"reference system, but habitat_layer uses {habitat.crs} and "  # pragma: no mutate
+            f"{source_name} uses {source.crs}. {fix}"  # pragma: no mutate
+        )
+    # Differences below a thousandth of a pixel come from rounding when the
+    # layers were written, so they are allowed. The square root of the area
+    # of a pixel is its size, also for a rotated grid.
+    tolerance = 1e-3 * abs(habitat.transform.determinant) ** 0.5
+    if not np.allclose(
+        habitat.transform[:6], source.transform[:6], rtol=0, atol=tolerance
+    ):
+        raise ValueError(
+            f"habitat_layer and {source_name} must be on the same pixel grid, "  # pragma: no mutate
+            f"but habitat_layer has {_describe_grid(habitat)}, and "  # pragma: no mutate
+            f"{source_name} has {_describe_grid(source)}. {fix}"  # pragma: no mutate
+        )
 
 
 def _run_tiles(

@@ -151,6 +151,12 @@ the encoding above.
 - `report_progress`: whether to print the number of each tile
 analyzed.
 
+**Raises**:
+
+- `ValueError`: if neither dispersal_distance nor num_gap_crossings
+is given, or for the reasons analyze_tiles gives.
+- `RasterioIOError`: as analyze_tiles.
+
 **Returns**:
 
 None if the layers are written to files; otherwise the layers.
@@ -191,6 +197,17 @@ analysis takes a tile's habitat and permeability, each of shape
 of the same size, as numpy arrays or tensors; numpy arrays may leave
 out the first axis. The other parameters are as for
 connectivity_and_flow.
+
+**Raises**:
+
+- `ValueError`: if not exactly one of permeability_layer and
+landcover_layer is given, if landcover_layer is given without
+permeability_table, if flow_layer is missing when writing flow to
+disk, or if the habitat layer and the permeability or landcover
+layer differ in size, coordinate reference system or pixel grid.
+- `RasterioIOError`: if an input layer can't be opened, or an output
+layer can't be created, for example because its folder doesn't
+exist; a note names the argument that gave the path.
 
 **Returns**:
 
@@ -488,6 +505,23 @@ def read_transmission_csv(fn: str) -> dict[int, float]
 ```
 
 Reads a dictionary of terrain resistance or transmission in csv, producing a dictionary.
+
+The CSV needs a map_code column with the landcover codes, and either a
+transmission column with the permeability of each code, or a resistance
+column, which is converted to a permeability of 1 - resistance.
+
+**Arguments**:
+
+- `fn`: file name of the CSV.
+
+**Raises**:
+
+- `FileNotFoundError`: if there is no file at fn.
+- `ValueError`: if the CSV lacks the columns above, or a value isn't a number.
+
+**Returns**:
+
+the permeability of each landcover code.
 
 <a id="util.rescale_resistance"></a>
 

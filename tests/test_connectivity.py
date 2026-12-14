@@ -275,7 +275,7 @@ def test_tile_checks(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
     assert len(low_habitat.tiles) == 4
 
     wider = np.ones((HEIGHT, WIDTH + 1), dtype=np.float32)
-    with pytest.raises(ValueError, match="different sizes"):
+    with pytest.raises(ValueError, match="must have the same size"):
         run_analyze_tiles(
             tmp_path,
             Recorder(),
