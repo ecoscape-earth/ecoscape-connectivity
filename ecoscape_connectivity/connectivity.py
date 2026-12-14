@@ -288,9 +288,11 @@ def analyze_tiles(
                 )
         assert connectivity_layer is not None
         with (
-            create_output(source, offset, dtype, connectivity_layer) as connectivity,
+            _create_output_layer(
+                source, offset, dtype, connectivity_layer, "connectivity_layer"
+            ) as connectivity,
             (
-                create_output(source, offset, dtype, flow_layer)
+                _create_output_layer(source, offset, dtype, flow_layer, "flow_layer")
                 if compute_flow and flow_layer is not None
                 else nullcontext()
             ) as flow,
@@ -330,11 +332,42 @@ def _open_layer(path: str, name: str) -> DatasetReader:
     try:
         return rasterio.open(path)
     except RasterioIOError as error:
-        error.add_note(
-            f"{name} is {path!r}. Relative paths start from the folder Python "  # pragma: no mutate
-            f"runs in, {os.getcwd()}."  # pragma: no mutate
-        )
+        error.add_note(_path_note(path, name))
         raise
+
+
+def _create_output_layer(
+    source: DatasetReader, border: int, dtype: str, path: str, name: str
+) -> DatasetWriter:
+    """Create an output layer with `create_output`, naming the argument if
+    it fails.
+
+    A note on rasterio's error names the argument that gave the path and
+    the folder relative paths start from; the error keeps its type, so
+    callers can still catch RasterioIOError.
+
+    :param source: the layer the output takes its grid from.
+    :param border: the pixels cropped from each side of source.
+    :param dtype: the data type of the output.
+    :param path: the path to write the layer to.
+    :param name: the name of the argument that gave path, for the note.
+    :return: the output, open for writing and reading.
+    :raises RasterioIOError: if rasterio can't create the layer, for
+        example because its folder doesn't exist.
+    """
+    try:
+        return create_output(source, border, dtype, path)
+    except RasterioIOError as error:
+        error.add_note(_path_note(path, name))
+        raise
+
+
+def _path_note(path: str, name: str) -> str:
+    """Return a note naming the argument that gave a path that failed."""
+    return (
+        f"{name} is {path!r}. Relative paths start from the folder Python "  # pragma: no mutate
+        f"runs in, {os.getcwd()}."  # pragma: no mutate
+    )
 
 
 def _describe_grid(layer: DatasetReader) -> str:
