@@ -5,12 +5,12 @@
 | Name                                    |    Stmts |     Miss |   Branch |   BrPart |    Cover |   Missing |
 |---------------------------------------- | -------: | -------: | -------: | -------: | -------: | --------: |
 | ecoscape\_connectivity/\_\_init\_\_.py  |        5 |        0 |        0 |        0 |     100% |           |
-| ecoscape\_connectivity/connectivity.py  |       84 |        0 |       42 |        0 |     100% |           |
+| ecoscape\_connectivity/connectivity.py  |      117 |        0 |       50 |        0 |     100% |           |
 | ecoscape\_connectivity/distributions.py |       27 |        0 |        2 |        0 |     100% |           |
 | ecoscape\_connectivity/raster.py        |       40 |        0 |        6 |        0 |     100% |           |
 | ecoscape\_connectivity/repopulation.py  |       28 |        0 |       10 |        0 |     100% |           |
-| ecoscape\_connectivity/util.py          |      120 |        0 |       26 |        0 |     100% |           |
-| **TOTAL**                               |  **304** |    **0** |   **86** |    **0** | **100%** |           |
+| ecoscape\_connectivity/util.py          |      129 |        0 |       28 |        0 |     100% |           |
+| **TOTAL**                               |  **346** |    **0** |   **96** |    **0** | **100%** |           |
 
 
 ## Setup coverage badge
