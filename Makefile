@@ -1,10 +1,21 @@
-.PHONY: coverage docs install lint mutation mutation-badge release-prep test
+.PHONY: coverage docker-cpu docker-gpu docs install lint mutation mutation-badge release-prep test
 
 # Runs the tests with coverage, then prints a report to the terminal, writes
 # an HTML report to htmlcov/index.html, and writes coverage.xml for the
 # Coverage Gutters VS Code extension. Settings are in pyproject.toml.
 coverage:
 	uv run pytest --cov --cov-report=term --cov-report=html --cov-report=xml tests
+
+# Builds the Docker image with CPU-only PyTorch. Run the sample with
+# `docker run --rm -v "$PWD/output:/output" ecoscape-connectivity:cpu`.
+docker-cpu:
+	docker build --build-arg TORCH=cpu -t ecoscape-connectivity:cpu .
+
+# Builds the Docker image with PyTorch for CUDA 13.2, for hosts with an
+# NVIDIA GPU. Those are linux/amd64, while a build on an Apple Silicon Mac
+# would default to linux/arm64. Run it with `docker run --gpus all ...`.
+docker-gpu:
+	docker build --build-arg TORCH=cu132 --platform linux/amd64 -t ecoscape-connectivity:gpu .
 
 # README.md is generated: edit README-prototype.md or the docstrings
 # instead, then run this target.

@@ -29,6 +29,14 @@ dependencies = [
     "torch>=2.15.0",
 ]
 
+# Choose the PyTorch build: `uv sync --extra cpu` for CPU only, or
+# `uv sync --extra cu132` for CUDA 13.2. With neither, torch comes from PyPI.
+# The Docker images use these; see
+# https://docs.astral.sh/uv/guides/integration/pytorch/
+[project.optional-dependencies]
+cpu = ["torch>=2.15.0"]
+cu132 = ["torch>=2.15.0"]
+
 [dependency-groups]
 dev = [
     # mutmut 3.10.0 segfaults on macOS when the stats run calls torch's
@@ -41,6 +49,34 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
+]
+
+[tool.uv]
+# The cpu and cu132 extras install different torch builds, so uv locks them
+# separately.
+conflicts = [
+    [
+        { extra = "cpu" },
+        { extra = "cu132" },
+    ],
+]
+
+# PyTorch's own indexes. explicit = true means uv takes only the packages
+# listed in [tool.uv.sources] from them.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu132", extra = "cu132" },
 ]
 
 [tool.setuptools]
