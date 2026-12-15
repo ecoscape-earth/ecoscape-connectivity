@@ -67,6 +67,48 @@ layers.connectivity, layers.flow, layers.profile
 
 Run `ecoscape-connectivity --help` for every option.
 
+## Running with Docker
+
+Use the [Docker](https://docs.docker.com/get-started/get-docker/) image instead of installing Python and dependencies.
+
+Build image to run on an NVIDIA GPU:
+
+    make docker-gpu
+
+Build image to run on the CPU (without a GPU):
+
+    make docker-cpu
+
+### Sample data
+
+Compute connectivity and flow for (included) sammple data, and write `connectivity_CA.tif` and `flow_CA.tif` to the `output` folder:
+
+    docker run --rm -v "$PWD/output:/output" ecoscape-connectivity:cpu
+
+### Your data
+
+Use `-v` to connect your data path to `/data`, then use `data/` as a path prefix with arguments:
+
+    docker run --rm -v "$PWD/mydata:/data" ecoscape-connectivity:cpu \
+        --habitat /data/habitat.tif \
+        --landcover /data/landcover.tif \
+        --permeability /data/permeability.csv \
+        --connectivity /data/output/connectivity.tif \
+        --flow /data/output/flow.tif \
+        --dispersal 40
+
+EcoScape writes the results to `mydata/output`.
+
+On Linux, files the container writes belong to root. Add `--user "$(id -u):$(id -g)"` after `docker run` to make them yours.
+
+### GPU
+
+The GPU image requires an NVIDIA GPU, its driver, and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). Add `--gpus all` so the container can use the GPU:
+
+    docker run --rm --gpus all -v "$PWD/output:/output" ecoscape-connectivity:gpu
+
+EcoScape uses the GPU when PyTorch finds one, and the CPU otherwise.
+
 ## Migrating from `compute_connectivity`
 
 `compute_connectivity` and `analyze_geotiffs` are deprecated, and a future version will remove them. They still work and give the same results, but warn with a `FutureWarning`. Replace them with `connectivity_and_flow` and `analyze_tiles`:
