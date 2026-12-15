@@ -1,0 +1,13 @@
+# Send Docker only the files the image needs: ignore everything, then list
+# the exceptions.
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+# pyproject.toml names it as the readme, so the build reads it.
+!README.md
+!ecoscape_connectivity/
+# Sample data.
+!assets/habitat_CA.tif
+!assets/terrain_CA.tif
+!assets/permeability_CA.csv
